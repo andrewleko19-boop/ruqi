@@ -15,3 +15,20 @@ supabase/.env
 
 # Test password files — never commit credentials used by TestSprite or manual testing
 *-pass.txt
+
+# ملفات البيئة والأسرار
+.env
+.env.*
+!.env.example
+
+# ملفات RLS المحلية والتقارير الناتجة
+tools/rls-audit/package-lock.local.json
+tools/rls-audit/.env
+tools/rls-audit/.env.*
+tools/rls-audit/report.json
+tools/rls-audit/REPORT.md
+
+# قواعد بيانات محلية
+*.db
+*.sqlite
+*.sqlite3

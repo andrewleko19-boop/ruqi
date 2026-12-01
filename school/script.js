@@ -239,6 +239,47 @@ const el   = (id) => document.getElementById(id);
 const show = (elem) => { elem.hidden = false; };
 const hide = (elem) => { elem.hidden = true;  };
 
+/* تحديثٌ يدويّ لقسمٍ واحد — من زرّ «تحديث» وحده، وبقيّة المستدعين على مسارهم.
+   يُخفي المحتوى ويُظهر عنصر التحميل القائم للقسم، ويضمن حدّاً أدنى 1000ms
+   (floor) يُنتظَر بعد الطلب وقبل الرسم فلا يومض. المحمِّل يُستدعى بـ
+   { refresh: true, floor } ويُرجع true | 'empty' عند النجاح وfalse عند الفشل؛
+   عند الفشل تعود العُقد السابقة كما هي ويبقى الخطأ الذي أظهره المحمِّل. */
+async function runSectionRefresh({ btn, icon, contents = [], empties = [], errors = [], extras = [], loading, run }) {
+  if (!btn || btn.disabled) return;
+  const spin  = icon || btn.querySelector('svg');
+  const only  = (a) => a.filter(Boolean);
+  const nodes = only(contents).map(c => ({ c, kids: Array.from(c.childNodes) }));
+  const vis   = only([...contents, ...empties, ...extras]).map(e => ({ e, hidden: e.hidden }));
+  const floor = new Promise(r => setTimeout(r, 1000));
+  btn.disabled = true;
+  spin?.classList.add('syncing');
+  try {
+    only([...contents, ...empties, ...errors, ...extras]).forEach(hide);
+    if (loading) show(loading);
+    let result = false;
+    try { result = await run(floor); }
+    catch (err) { console.error('[Ruqi] runSectionRefresh', err); result = false; }
+    await floor;
+    if (loading) hide(loading);
+    if (result === true || result === 'empty') {
+      only(contents).forEach(show);
+    } else {
+      nodes.forEach(({ c, kids }) => c.replaceChildren(...kids));
+      vis.forEach(({ e, hidden }) => { e.hidden = hidden; });
+    }
+  } finally {
+    if (loading) hide(loading);
+    spin?.classList.remove('syncing');
+    btn.disabled = false;
+  }
+}
+
+// في وضع التحديث: الطلب نفسه بلا تغيير، ثمّ انتظار باقي الحدّ الأدنى نجح أم فشل.
+async function withRefreshFloor(p, opts) {
+  if (!opts?.floor) return p;
+  try { return await p; } finally { await opts.floor; }
+}
+
 // Elements – login
 const screenLogin   = el('screen-login');
 const screenApp     = el('screen-app');
@@ -1630,26 +1671,38 @@ function applyClassFilter() {
 }
 
 // ── Load class summaries ──────────────────────────────────────────────────────
-async function loadClassSummaries() {
-  if (!S.school?.id) return;
+async function loadClassSummaries(opts) {
+  if (!S.school?.id) return false;
   const DB = window.RUQI_DB;
-  if (!DB || !DB.getSchoolDailySummary) return;
+  if (!DB || !DB.getSchoolDailySummary) return false;
 
-  show(clasSubLoading);
-  hide(clasSubList);
-  hide(clasSubEmpty);
-  if (clasSubFailed) hide(clasSubFailed);
-  classesRefreshIcon.classList.add('syncing');
+  /* وضع التحديث (زرّ التحديث وحده): runSectionRefresh يتولّى التحميل والأيقونة
+     والاستعادة، فلا يلمس المحمِّل DOM قبل نجاح الطلب. */
+  const refresh = !!opts?.refresh;
+
+  if (!refresh) {
+    show(clasSubLoading);
+    hide(clasSubList);
+    hide(clasSubEmpty);
+    if (clasSubFailed) hide(clasSubFailed);
+    classesRefreshIcon.classList.add('syncing');
+  }
 
   try {
-    const summaries = await DB.getSchoolDailySummary(S.school.id, todayISO());
+    const summaries = await withRefreshFloor(DB.getSchoolDailySummary(S.school.id, todayISO()), opts);
     _summaryFailed = false;
-    hide(clasSubLoading);
-    classesRefreshIcon.classList.remove('syncing');
+    if (!refresh) {
+      hide(clasSubLoading);
+      classesRefreshIcon.classList.remove('syncing');
+    }
 
     if (!summaries || summaries.length === 0) {
+      if (refresh) {
+        clasSubList.innerHTML = '';
+        _summaryByClass = {};
+      }
       show(clasSubEmpty);
-      return;
+      return 'empty';
     }
 
     clasSubList.innerHTML = '';
@@ -1698,18 +1751,23 @@ async function loadClassSummaries() {
       inStuPresent.value = totalPresent;
       inStuAbsent.value  = totalAbsent;
     }
+    refreshStaleBar();
+    return true;
   } catch (err) {
     /* ثلاث حالات لا حالتان. كان الفشل يُخفي التحميل ويكتفي بـtoast عابر، فتبقى
        البطاقة بلا قائمة ولا رسالة ولا زرّ — وهو ما يبدو للمدير «القسم لا يفتح».
        الآن للفشل شاشتُه الخاصّة بزرّ إعادة محاولة، تماماً كما في بوّابة المعلّم. */
     console.error('[Ruqi] loadClassSummaries', err);
     _summaryFailed = true;
-    hide(clasSubLoading);
-    classesRefreshIcon.classList.remove('syncing');
+    if (!refresh) {
+      hide(clasSubLoading);
+      classesRefreshIcon.classList.remove('syncing');
+    }
     if (clasSubFailed) show(clasSubFailed);
     else toast(errMessage(err, RW.loadSubsErr), 'error');
+    refreshStaleBar();   // زرّ التحديث اليدوي يجب أن يُحدّث المؤشّر معه
+    return false;
   }
-  refreshStaleBar();   // زرّ التحديث اليدوي يجب أن يُحدّث المؤشّر معه
 }
 
 // إعادة المحاولة يدوياً: أسرع من إعادة تحميل البوابة كلّها بعد عودة الشبكة.
@@ -2340,7 +2398,12 @@ btnConfirmReject.addEventListener('click', async () => {
   }
 });
 
-btnRefreshClasses.addEventListener('click', () => loadClassSummaries());
+btnRefreshClasses.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshClasses, icon: classesRefreshIcon,
+  contents: [clasSubList], empties: [clasSubEmpty], errors: [clasSubFailed],
+  loading: clasSubLoading,
+  run: (floor) => loadClassSummaries({ refresh: true, floor }),
+}));
 
 // ════════════════════════════════════════════════════════════════════════════
 //  Tabs + Class/Teacher Management
@@ -2966,6 +3029,14 @@ function initManageSubjects() {
   loadSubjects();
 }
 
+// Single request site (unchanged params). Builds rows off-screen in a fragment.
+async function fetchSubjectRows() {
+  const subjects = await NDB.getSchoolSubjects(S.school.id, _subjGrade);
+  const frag = document.createDocumentFragment();
+  for (const sub of subjects) frag.appendChild(buildSubjectRow(sub));
+  return { subjects, frag };
+}
+
 async function loadSubjects() {
   if (!S.school?.id) return;
   _subjGrade = Number(subjGradeSelect.value) || 1;
@@ -2973,10 +3044,10 @@ async function loadSubjects() {
   subjListEl.innerHTML = '';
   subjEmpty.hidden = true;
   try {
-    const subjects = await NDB.getSchoolSubjects(S.school.id, _subjGrade);
+    const { subjects, frag } = await fetchSubjectRows();
     hide(subjLoading);
-    if (!subjects.length) { subjEmpty.hidden = false; return; }
-    for (const sub of subjects) subjListEl.appendChild(buildSubjectRow(sub));
+    subjListEl.replaceChildren(frag);
+    subjEmpty.hidden = subjects.length > 0;
   } catch (err) {
     console.error('[Ruqi] loadSubjects', err);
     hide(subjLoading);
@@ -3127,7 +3198,53 @@ async function deleteSubjectRow(sub) {
 }
 
 subjGradeSelect.addEventListener('change', loadSubjects);
-btnRefreshSubjects.addEventListener('click', loadSubjects);
+btnRefreshSubjects.addEventListener('click', async () => {
+  if (!S.school?.id) return;
+  _subjGrade = Number(subjGradeSelect.value) || 1;
+  const icon = el('subjects-refresh-icon');
+
+  // 1. preserve current content in memory (exact nodes + empty-state)
+  const prevChildren    = Array.from(subjListEl.childNodes);
+  const prevEmptyHidden = subjEmpty.hidden;
+
+  btnRefreshSubjects.disabled = true;
+  icon?.classList.add('syncing');
+  hide(subjListEl);           // hide visible content
+  subjEmpty.hidden = true;
+  show(subjLoading);          // 2. show existing .dskel skeleton (CSS untouched)
+
+  try {
+    const start = Date.now();
+    let ok = false, frag = null, subjects = [], err = null;
+    try {
+      ({ subjects, frag } = await fetchSubjectRows());   // unchanged request
+      ok = true;
+    } catch (e) {
+      err = e;
+      console.error('[Ruqi] loadSubjects', e);
+    }
+
+    // minimum 1000ms skeleton (UI-only; no extra wait if already exceeded)
+    const remaining = 1000 - (Date.now() - start);
+    if (remaining > 0) await new Promise(r => setTimeout(r, remaining));
+
+    hide(subjLoading);
+    if (ok) {
+      subjListEl.replaceChildren(frag);          // replace once, after min time
+      subjEmpty.hidden = subjects.length > 0;
+    } else {
+      subjListEl.replaceChildren(...prevChildren); // restore exactly
+      subjEmpty.hidden = prevEmptyHidden;
+      toast(gradesErr(err, 'تعذّر تحميل المواد'), 'error');
+    }
+    show(subjListEl);
+  } finally {
+    hide(subjLoading);                    // always restore loading state
+    icon?.classList.remove('syncing');
+    btnRefreshSubjects.disabled = false;  // re-enable only this button
+    show(subjListEl);
+  }
+});
 
 // ── Subject editor modal ──
 // id: معرّف المكوّن القائم في القاعدة. حمْلُه في الصفّ هو ما يجعل الحفظ تحديثاً
@@ -3649,21 +3766,25 @@ async function submitRequest() {
   }
 }
 
-async function loadRequests() {
+async function loadRequests(opts) {
+  const refresh  = opts?.refresh === true;
   const listEl   = el('req-list');
   const loadEl   = el('req-list-loading');
   const emptyEl  = el('req-list-empty');
   if (!listEl) return;
-  show(loadEl); listEl.innerHTML = ''; hide(emptyEl);
+  if (!refresh) { show(loadEl); listEl.innerHTML = ''; hide(emptyEl); }
   try {
-    const reqs = await NDB.getSchoolRequests(S.school.id);
+    const reqs = await withRefreshFloor(NDB.getSchoolRequests(S.school.id), opts);
     hide(loadEl);
-    if (!reqs.length) { show(emptyEl); return; }
+    if (refresh) listEl.innerHTML = '';
+    if (!reqs.length) { show(emptyEl); return 'empty'; }
     reqs.forEach(r => listEl.appendChild(buildRequestCard(r)));
+    return true;
   } catch (err) {
     console.error('[Requests] load', err);
     hide(loadEl);
     toast(errMessage(err, 'تعذّر تحميل الطلبات.'), 'error');
+    return false;
   }
 }
 
@@ -3687,7 +3808,12 @@ function buildRequestCard(r) {
   return li;
 }
 
-el('btn-refresh-requests')?.addEventListener('click', loadRequests);
+el('btn-refresh-requests')?.addEventListener('click', () => runSectionRefresh({
+  btn: el('btn-refresh-requests'), icon: el('requests-refresh-icon'),
+  contents: [el('req-list')], empties: [el('req-list-empty')],
+  loading: el('req-list-loading'),
+  run: (floor) => loadRequests({ refresh: true, floor }),
+}));
 
 // ── بلاغات المدرسة ومصيرها ──────────────────────────────────────────────────
 //  كانت المدرسة ترفع البلاغ فترى إيصالاً مرّةً واحدة ثمّ ينقطع الخبر: لا شاشةَ
@@ -3708,18 +3834,20 @@ const SREPORT_STATE = {
   resolved:     { txt: 'عولج ✓',                    cls: 'req-status--approved' },
 };
 
-async function loadSchoolReports() {
+async function loadSchoolReports(opts) {
+  const refresh = opts?.refresh === true;
   const listEl  = el('sreport-list');
   const loadEl  = el('sreport-loading');
   const emptyEl = el('sreport-empty');
   const errEl   = el('sreport-error');
   if (!listEl || !S.school?.id) return;
 
-  show(loadEl); listEl.innerHTML = ''; hide(emptyEl); hide(errEl);
+  if (!refresh) { show(loadEl); listEl.innerHTML = ''; hide(emptyEl); hide(errEl); }
   try {
-    const rows = await NDB.getReportsForSchool(S.school.id);
+    const rows = await withRefreshFloor(NDB.getReportsForSchool(S.school.id), opts);
     hide(loadEl);
-    if (!rows.length) { show(emptyEl); return; }
+    if (refresh) listEl.innerHTML = '';
+    if (!rows.length) { show(emptyEl); return 'empty'; }
     listEl.innerHTML = rows.map(r => {
       const st = SREPORT_STATE[r.status] ?? SREPORT_STATE.open;
       const type = SREPORT_TYPE_AR[r.type] ?? r.type ?? 'بلاغ';
@@ -3756,13 +3884,20 @@ async function loadSchoolReports() {
         ${solved}
       </li>`;
     }).join('');
+    return true;
   } catch (err) {
     console.error('[Ruqi] loadSchoolReports', err);
     hide(loadEl); show(errEl);
+    return false;
   }
 }
 
-el('btn-refresh-sreports')?.addEventListener('click', loadSchoolReports);
+el('btn-refresh-sreports')?.addEventListener('click', () => runSectionRefresh({
+  btn: el('btn-refresh-sreports'), icon: el('sreports-refresh-icon'),
+  contents: [el('sreport-list')], empties: [el('sreport-empty')], errors: [el('sreport-error')],
+  loading: el('sreport-loading'),
+  run: (floor) => loadSchoolReports({ refresh: true, floor }),
+}));
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Report cards (الشهادات)
@@ -3859,7 +3994,18 @@ repTermSelect.addEventListener('change', () => {
   _repTermTouched = true;
   if (repClassSelect.value) loadReports(repClassSelect.value);
 });
-btnRefreshReports.addEventListener('click', () => { if (repClassSelect.value) loadReports(repClassSelect.value); });
+let _repRefreshBusy = false;
+btnRefreshReports.addEventListener('click', async () => {
+  if (!repClassSelect.value || _repRefreshBusy) return;
+  _repRefreshBusy = true;
+  btnRefreshReports.disabled = true;
+  try {
+    await loadReports(repClassSelect.value);
+  } finally {
+    _repRefreshBusy = false;
+    btnRefreshReports.disabled = false;
+  }
+});
 
 btnPromoteClass?.addEventListener('click', async () => {
   const classId = repClassSelect.value;
@@ -4625,21 +4771,26 @@ async function initStaffTab() {
 // ── Roster card (الكوادر المدرسية) ─────────────────────────────────────────
 const ROSTER_KIND_AR = { teacher: 'معلم', admin: 'إداري', worker: 'مستخدم' };
 
-async function loadRosterCard() {
+async function loadRosterCard(opts) {
   if (!S.school?.id) return;
-  show(rosterLoading); hide(rosterListEl); hide(rosterErrorEl);
-  if (rosterRefreshIcon) rosterRefreshIcon.classList.add('syncing');
+  const refresh = opts?.refresh === true;
+  if (!refresh) {
+    show(rosterLoading); hide(rosterListEl); hide(rosterErrorEl);
+    if (rosterRefreshIcon) rosterRefreshIcon.classList.add('syncing');
+  }
   try {
-    _rosterAll = await window.RUQI_DB.getFullStaffRoster(S.school.id);
+    _rosterAll = await withRefreshFloor(window.RUQI_DB.getFullStaffRoster(S.school.id), opts);
     renderRoster(rosterSearchInp ? rosterSearchInp.value : '');
     hide(rosterLoading); show(rosterListEl);
+    return true;   // العرض يكتب دائماً <li> (صفوفاً أو «لا توجد نتائج»)
   } catch (err) {
     console.error('[Ruqi] loadRosterCard', err);
     _staffLoadFailed = true;
     hide(rosterLoading);
     if (rosterErrorEl) { rosterErrorEl.textContent = errMessage(err, 'تعذّر تحميل الكوادر.'); show(rosterErrorEl); }
+    return false;
   } finally {
-    if (rosterRefreshIcon) rosterRefreshIcon.classList.remove('syncing');
+    if (!refresh && rosterRefreshIcon) rosterRefreshIcon.classList.remove('syncing');
   }
 }
 
@@ -4688,23 +4839,33 @@ function renderRoster(query) {
 }
 
 if (rosterSearchInp) rosterSearchInp.addEventListener('input', () => renderRoster(rosterSearchInp.value));
-if (btnRefreshRoster) btnRefreshRoster.addEventListener('click', () => loadRosterCard());
+if (btnRefreshRoster) btnRefreshRoster.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshRoster, icon: rosterRefreshIcon,
+  contents: [rosterListEl], errors: [rosterErrorEl],
+  loading: rosterLoading,
+  run: (floor) => loadRosterCard({ refresh: true, floor }),
+}));
 
-async function loadStaffAttendance() {
+async function loadStaffAttendance(opts) {
   if (!S.school?.id) return;
-  show(staffLoading); hide(staffListEl); hide(staffErrorEl);
-  staffRefreshIcon.classList.add('syncing');
+  const refresh = opts?.refresh === true;
+  if (!refresh) {
+    show(staffLoading); hide(staffListEl); hide(staffErrorEl);
+    staffRefreshIcon.classList.add('syncing');
+  }
   try {
-    _staffData = await window.RUQI_DB.getStaffAttendanceForDate(S.school.id, todayISO());
+    _staffData = await withRefreshFloor(window.RUQI_DB.getStaffAttendanceForDate(S.school.id, todayISO()), opts);
     renderStaffGroups();
     hide(staffLoading); show(staffListEl);
+    return true;   // العرض يكتب دائماً صفوفاً أو «لا يوجد موظفون»
   } catch (err) {
     console.error('[Ruqi] loadStaffAttendance', err);
     _staffLoadFailed = true;
     hide(staffLoading);
     staffErrorEl.textContent = errMessage(err, 'تعذّر تحميل دوام الموظفين.'); show(staffErrorEl);
+    return false;
   } finally {
-    staffRefreshIcon.classList.remove('syncing');
+    if (!refresh) staffRefreshIcon.classList.remove('syncing');
   }
 }
 
@@ -4902,7 +5063,12 @@ if (btnSaveWorkStart) btnSaveWorkStart.addEventListener('click', async () => {
   }
 });
 
-if (btnRefreshStaff) btnRefreshStaff.addEventListener('click', () => loadStaffAttendance());
+if (btnRefreshStaff) btnRefreshStaff.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshStaff, icon: staffRefreshIcon,
+  contents: [staffListEl], errors: [staffErrorEl],
+  loading: staffLoading,
+  run: (floor) => loadStaffAttendance({ refresh: true, floor }),
+}));
 
 // Auto-fill the daily-record admin/worker counts from the staff register.
 async function loadStaffDailyCounts() {
@@ -5028,8 +5194,9 @@ const DEP_STATUS_AR = {
   graduated: 'متخرّج', struck_off: 'مرقّن القيد',
 };
 
-async function loadDeparted() {
+async function loadDeparted(opts) {
   if (!S.school?.id) return;
+  const refresh = opts?.refresh === true;
   const list  = el('dep-list');
   const empty = el('dep-empty');
   const err   = el('dep-error');
@@ -5037,13 +5204,16 @@ async function loadDeparted() {
   if (!list) return;
 
   const status = el('dep-status-sel')?.value || null;
-  show(el('dep-loading')); hide(err); hide(empty); if (cnt) cnt.hidden = true;
-  list.innerHTML = '';
+  if (!refresh) {
+    show(el('dep-loading')); hide(err); hide(empty); if (cnt) cnt.hidden = true;
+    list.innerHTML = '';
+  }
 
   try {
-    const rows = await NDB.getDepartedStudents({ status });
+    const rows = await withRefreshFloor(NDB.getDepartedStudents({ status }), opts);
+    if (refresh) list.innerHTML = '';
     if (cnt) { cnt.textContent = String(rows.length); cnt.hidden = false; }
-    if (!rows.length) { show(empty); return; }
+    if (!rows.length) { show(empty); return 'empty'; }
     list.innerHTML = rows.map(r => {
       const st  = DEP_STATUS_AR[r.status] || r.status;
       const dt  = r.status_changed_at
@@ -5057,15 +5227,22 @@ async function loadDeparted() {
         </div>
       </li>`;
     }).join('');
+    return true;
   } catch (e) {
     console.error('[Ruqi] loadDeparted', e);
     show(err);
+    return false;
   } finally {
     hide(el('dep-loading'));
   }
 }
 
-el('btn-refresh-departed')?.addEventListener('click', () => void loadDeparted());
+el('btn-refresh-departed')?.addEventListener('click', () => void runSectionRefresh({
+  btn: el('btn-refresh-departed'),
+  contents: [el('dep-list')], empties: [el('dep-empty')], errors: [el('dep-error')],
+  loading: el('dep-loading'),
+  run: (floor) => loadDeparted({ refresh: true, floor }),
+}));
 el('dep-status-sel')?.addEventListener('change', () => void loadDeparted());
 CustomSelect.enhance('dep-status-sel');
 
@@ -5192,17 +5369,20 @@ const STU_STATUS_LABELS = {
 };
 let _stuStatus = 'active';
 
-async function loadStudents() {
+async function loadStudents(refreshOpts) {
   if (!_stuClassId) return;
-  show(stuLoading); stuListEl.innerHTML = ''; hide(stuEmpty); hide(stuNoResults);
+  const refresh = refreshOpts?.refresh === true;
+  if (!refresh) { show(stuLoading); stuListEl.innerHTML = ''; hide(stuEmpty); hide(stuNoResults); }
   try {
     // Default chip (active) uses the cached/offline path; other statuses are online-only.
     const opts = _stuStatus && _stuStatus !== 'active' ? { status: _stuStatus } : {};
-    _stuList = await NDB.getClassStudents(_stuClassId, opts);
+    _stuList = await withRefreshFloor(NDB.getClassStudents(_stuClassId, opts), refreshOpts);
     renderStudents();
+    return _stuList.length ? true : 'empty';
   } catch (err) {
     console.error('[Ruqi] loadStudents', err);
     toast(errMessage(err, 'تعذّر تحميل الطلاب.'), 'error');
+    return false;
   } finally {
     hide(stuLoading);
   }
@@ -5246,7 +5426,15 @@ function renderStudents() {
 }
 
 stuSearch.addEventListener('input', renderStudents);
-el('btn-refresh-students').addEventListener('click', () => { if (_stuClassId) loadStudents(); });
+el('btn-refresh-students').addEventListener('click', () => {
+  if (!_stuClassId) return;
+  return runSectionRefresh({
+    btn: el('btn-refresh-students'), icon: el('students-refresh-icon'),
+    contents: [stuListEl], empties: [stuEmpty, stuNoResults],
+    loading: stuLoading,
+    run: (floor) => loadStudents({ refresh: true, floor }),
+  });
+});
 el('btn-refresh-dropout')?.addEventListener('click', loadDropoutWarning);
 
 stuListEl.addEventListener('click', (e) => {
@@ -5805,23 +5993,26 @@ let _credEditUsername = null;
 const credListEl = el('cred-list');
 const modalTeacher = el('modal-teacher');
 
-async function loadStaffCredentials() {
+async function loadStaffCredentials(opts) {
   if (!S.school?.id || !NDB.getStaffCredentials) return;
-  show(el('cred-loading')); hide(el('cred-empty')); hide(el('cred-error'));
+  const refresh = opts?.refresh === true;
+  if (!refresh) { show(el('cred-loading')); hide(el('cred-empty')); hide(el('cred-error')); }
   try {
-    const [creds, teachers] = await Promise.all([
+    const [creds, teachers] = await withRefreshFloor(Promise.all([
       NDB.getStaffCredentials(S.school.id),
       NDB.getTeachersBySchool(S.school.id).catch(() => []),
-    ]);
+    ]), opts);
     _credList = creds;
     _teacherNames = {};
     for (const t of teachers) _teacherNames[t.id] = t.fullName;
     renderCredentials();
+    return _credList.length ? true : 'empty';
   } catch (err) {
     console.error('[Ruqi] loadStaffCredentials', err);
     _staffLoadFailed = true;
     el('cred-error-text').textContent = errMessage(err, 'تعذّر تحميل بيانات تسجيل الكادر.');
     show(el('cred-error'));
+    return false;
   } finally {
     hide(el('cred-loading'));
   }
@@ -5880,7 +6071,12 @@ credListEl.addEventListener('click', async (e) => {
   }
 });
 
-el('btn-refresh-cred')?.addEventListener('click', () => loadStaffCredentials());
+el('btn-refresh-cred')?.addEventListener('click', () => runSectionRefresh({
+  btn: el('btn-refresh-cred'), icon: el('cred-refresh-icon'),
+  contents: [credListEl], empties: [el('cred-empty')], errors: [el('cred-error')],
+  loading: el('cred-loading'),
+  run: (floor) => loadStaffCredentials({ refresh: true, floor }),
+}));
 el('btn-retry-cred')?.addEventListener('click', () => loadStaffCredentials());
 
 // ── Permanent teacher-account deletion (with confirmation) ──────────────────
@@ -6367,15 +6563,18 @@ async function initRegistryTab() {
                      loadLeavesRegister(), loadAbsenceRegister()]);
 }
 
-async function loadRegistryRecords() {
+async function loadRegistryRecords(opts) {
   if (!S.school?.id) return;
-  show(regLoading); hide(regError);
+  const refresh = opts?.refresh === true;
+  if (!refresh) { show(regLoading); hide(regError); }
   try {
-    _regAllRecords = await NDB.getStaffRecords(S.school.id);
+    _regAllRecords = await withRefreshFloor(NDB.getStaffRecords(S.school.id), opts);
     renderRegistryList();
+    return regEmpty && !regEmpty.hidden ? 'empty' : true;
   } catch (err) {
     console.error('[Ruqi] loadRegistryRecords', err);
     show(regError);
+    return false;
   } finally {
     hide(regLoading);
   }
@@ -6450,7 +6649,12 @@ regList?.addEventListener('click', async (e) => {
 });
 
 btnAddStaffRec?.addEventListener('click', () => openStaffRecModal(null));
-btnRefreshReg?.addEventListener('click',  loadRegistryRecords);
+btnRefreshReg?.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshReg, icon: el('registry-refresh-icon'),
+  contents: [regList], empties: [regEmpty], errors: [regError],
+  loading: regLoading,
+  run: (floor) => loadRegistryRecords({ refresh: true, floor }),
+}));
 
 // ── Staff Record Modal ────────────────────────────────────────────────────────
 async function openStaffRecModal(rec) {
@@ -6923,26 +7127,29 @@ CustomSelect.enhance('asn-staff');
 CustomSelect.enhance('asn-class');
 CustomSelect.enhance('asn-user');
 
-async function loadAssignments() {
+async function loadAssignments(opts) {
   if (!S.school?.id) return;
-  show(asnLoading); hide(asnError);
+  const refresh = opts?.refresh === true;
+  if (!refresh) { show(asnLoading); hide(asnError); }
   try {
     /* الكوادر والصفوف تُجلب مع التكاليف لا عند فتح النافذة: الجدول يعرض اسم
        صاحب التكليف واسم صفّه، وكلاهما يُستخرج من هاتين القائمتين. جلبُهما
        متأخّراً كان يُظهر السطر بلا صفٍّ حتى يفتح المديرُ نافذةَ تعديلٍ ما. */
-    const [asns, staff, classes] = await Promise.all([
+    const [asns, staff, classes] = await withRefreshFloor(Promise.all([
       NDB.getStaffAssignments(S.school.id),
       NDB.getStaffRecords(S.school.id).catch(() => _asnStaff),
       NDB.getSchoolClasses(S.school.id).catch(() => _asnClasses),
-    ]);
+    ]), opts);
     _asnAll     = asns;
     _asnStaff   = staff   || [];
     _asnClasses = classes || [];
     renderAssignments();
     void loadQuotaAlert();   // لا تُنتظَر: تنبيهٌ مساعد لا يحجب قائمة التكاليف
+    return asnEmpty && !asnEmpty.hidden ? 'empty' : true;
   } catch (err) {
     console.error('[Ruqi] loadAssignments', err);
     show(asnError);
+    return false;
   } finally {
     hide(asnLoading);
   }
@@ -7099,18 +7306,22 @@ const LEAVE_STAFF_TYPE_AR = {
   worker: 'مستخدَم', guard: 'حارس',
 };
 
-async function loadLeavesRegister() {
+async function loadLeavesRegister(opts) {
   const list = el('lv-list'); if (!list || !S.school?.id) return;
+  const refresh = opts?.refresh === true;
   const month = parseInt(el('lv-month')?.value || String(new Date().getMonth() + 1), 10);
   const year  = parseInt(el('lv-year')?.value  || String(new Date().getFullYear()), 10);
 
-  show(el('lv-loading')); hide(el('lv-error')); hide(el('lv-empty')); hide(el('lv-totals'));
-  list.innerHTML = '';
+  if (!refresh) {
+    show(el('lv-loading')); hide(el('lv-error')); hide(el('lv-empty')); hide(el('lv-totals'));
+    list.innerHTML = '';
+  }
   try {
-    const [rows, summary] = await Promise.all([
+    const [rows, summary] = await withRefreshFloor(Promise.all([
       NDB.getLeavesRegister(month, year),
       NDB.getLeavesSummary(month, year).catch(() => []),
-    ]);
+    ]), opts);
+    if (refresh) list.innerHTML = '';
 
     const tot = el('lv-totals');
     const s   = summary[0];
@@ -7127,7 +7338,7 @@ async function loadLeavesRegister() {
       tot.hidden = false;
     }
 
-    if (!rows.length) { show(el('lv-empty')); return; }
+    if (!rows.length) { show(el('lv-empty')); return 'empty'; }
     list.innerHTML = rows.map(r => `
       <li class="reg-row">
         <div class="reg-main">
@@ -7137,9 +7348,11 @@ async function loadLeavesRegister() {
         </div>
         <span class="lv-days"><b>${r.leave_days}</b> يوم</span>
       </li>`).join('');
+    return true;
   } catch (err) {
     console.error('[Ruqi] loadLeavesRegister', err);
     show(el('lv-error'));
+    return false;
   } finally {
     hide(el('lv-loading'));
   }
@@ -7148,23 +7361,32 @@ async function loadLeavesRegister() {
 // ما إن يختار المديرُ شهراً بنفسه لا نُعيده إلى الجاري عند كلّ دخولٍ للتبويب.
 let _leavesFilterTouched = false;
 
-el('btn-refresh-leaves')?.addEventListener('click', () => void loadLeavesRegister());
+el('btn-refresh-leaves')?.addEventListener('click', () => void runSectionRefresh({
+  btn: el('btn-refresh-leaves'),
+  contents: [el('lv-list')], empties: [el('lv-empty')], errors: [el('lv-error')],
+  extras: [el('lv-totals')], loading: el('lv-loading'),
+  run: (floor) => loadLeavesRegister({ refresh: true, floor }),
+}));
 el('lv-month')?.addEventListener('change', () => { _leavesFilterTouched = true; void loadLeavesRegister(); });
 el('lv-year') ?.addEventListener('change', () => { _leavesFilterTouched = true; void loadLeavesRegister(); });
 
 /* ── سجلّ غياب الكادر ─────────────────────────────────────────────────────────
    يقرأ ما صار يُحفظ من البيان اليوميّ. «كل الأشهر» هو الافتراض عمداً: السؤالُ
    الذي يُطرح فعلاً «كم غاب فلان هذا العام» لا «كم غاب في آب». */
-async function loadAbsenceRegister() {
+async function loadAbsenceRegister(opts) {
   const list = el('ab-list'); if (!list || !S.school?.id) return;
+  const refresh = opts?.refresh === true;
   const mRaw  = el('ab-month')?.value ?? '';
   const month = mRaw === '' ? null : parseInt(mRaw, 10);
   const year  = parseInt(el('ab-year')?.value || String(new Date().getFullYear()), 10);
 
-  show(el('ab-loading')); hide(el('ab-error')); hide(el('ab-empty')); hide(el('ab-totals'));
-  list.innerHTML = '';
+  if (!refresh) {
+    show(el('ab-loading')); hide(el('ab-error')); hide(el('ab-empty')); hide(el('ab-totals'));
+    list.innerHTML = '';
+  }
   try {
-    const rows = await NDB.getStaffAbsenceRegister({ month, year });
+    const rows = await withRefreshFloor(NDB.getStaffAbsenceRegister({ month, year }), opts);
+    if (refresh) list.innerHTML = '';
 
     const tot = el('ab-totals');
     if (tot) {
@@ -7177,7 +7399,7 @@ async function loadAbsenceRegister() {
       tot.hidden = !rows.length;
     }
 
-    if (!rows.length) { show(el('ab-empty')); return; }
+    if (!rows.length) { show(el('ab-empty')); return 'empty'; }
     list.innerHTML = rows.map(r => `
       <li class="reg-row">
         <div class="reg-main">
@@ -7189,15 +7411,22 @@ async function loadAbsenceRegister() {
         </div>
         <span class="lv-days"><b>${r.days}</b> يوم</span>
       </li>`).join('');
+    return true;
   } catch (err) {
     console.error('[Ruqi] loadAbsenceRegister', err);
     show(el('ab-error'));
+    return false;
   } finally {
     hide(el('ab-loading'));
   }
 }
 
-el('btn-refresh-absence')?.addEventListener('click', () => void loadAbsenceRegister());
+el('btn-refresh-absence')?.addEventListener('click', () => void runSectionRefresh({
+  btn: el('btn-refresh-absence'),
+  contents: [el('ab-list')], empties: [el('ab-empty')], errors: [el('ab-error')],
+  extras: [el('ab-totals')], loading: el('ab-loading'),
+  run: (floor) => loadAbsenceRegister({ refresh: true, floor }),
+}));
 el('ab-month')?.addEventListener('change', () => void loadAbsenceRegister());
 el('ab-year') ?.addEventListener('change', () => void loadAbsenceRegister());
 
@@ -7233,7 +7462,12 @@ asnList?.addEventListener('click', async (e) => {
 });
 
 btnAddAsn?.addEventListener('click', () => openAssignmentModal(null));
-btnRefreshAsn?.addEventListener('click', loadAssignments);
+btnRefreshAsn?.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshAsn,
+  contents: [asnList], empties: [asnEmpty], errors: [asnError],
+  loading: asnLoading,
+  run: (floor) => loadAssignments({ refresh: true, floor }),
+}));
 
 function _renderAsnKindFields() {
   const isTech = asnKind.value === 'technical';
@@ -10093,15 +10327,20 @@ const nocSectionLabel = (c) =>
   `${c.section || '—'}${c.level_track ? ` (مستوى ${['','أول','ثانٍ','ثالث'][c.level_track] || c.level_track})` : ''}`;
 
 // ── التحميل والعرض ────────────────────────────────────────────────────────
-async function loadNocDocs() {
-  if (nocLoading) show(nocLoading);
-  if (nocError)   hide(nocError);
+async function loadNocDocs(opts) {
+  const refresh = opts?.refresh === true;
+  if (!refresh) {
+    if (nocLoading) show(nocLoading);
+    if (nocError)   hide(nocError);
+  }
   try {
-    _nocDocs = await NDB.getTransferDocuments();
+    _nocDocs = await withRefreshFloor(NDB.getTransferDocuments(), opts);
     renderNocList();
+    return nocEmpty && !nocEmpty.hidden ? 'empty' : true;
   } catch (err) {
     console.error('[Ruqi] loadNocDocs', err);
     if (nocError) show(nocError);
+    return false;
   } finally {
     if (nocLoading) hide(nocLoading);
   }
@@ -10437,7 +10676,12 @@ document.querySelectorAll('[data-noc-seg]').forEach(btn => {
   });
 });
 
-btnRefreshNoc?.addEventListener('click', loadNocDocs);
+btnRefreshNoc?.addEventListener('click', () => runSectionRefresh({
+  btn: btnRefreshNoc, icon: el('noc-refresh-icon'),
+  contents: [nocList], empties: [nocEmpty], errors: [nocError],
+  loading: nocLoading,
+  run: (floor) => loadNocDocs({ refresh: true, floor }),
+}));
 btnNocNew?.addEventListener('click',     () => openNocIssue('regular'));
 btnNocNewExc?.addEventListener('click',  () => openNocIssue('exceptional'));
 
