@@ -4054,10 +4054,14 @@ btnPromoteClass?.addEventListener('click', async () => {
 
 async function loadReports(classId) {
   const reqId = loadReports._reqId = (loadReports._reqId || 0) + 1;
+  const viewKey = `${classId}:${currentTerm()}`;
+  const sameView = loadReports._viewKey === viewKey;
   const repErrorEl = el('rep-error');
   hide(repErrorEl);
   hide(repEmpty);
   hide(repListEl);
+  // صف أو فصل مختلف: امسح المعروض قبل الطلب كي لا تظهر بيانات الصف القديم تحت الجديد عند الفشل
+  if (!sameView) repListEl.replaceChildren();
   show(repLoading);
   hide(btnPrintAll);
   hide(btnPromoteClass);
@@ -4074,6 +4078,7 @@ async function loadReports(classId) {
     const frag = document.createDocumentFragment();
     cards.forEach((card, i) => frag.appendChild(buildReportRow(card, i + 1)));
     repListEl.replaceChildren(frag);
+    loadReports._viewKey = viewKey;
     hide(repErrorEl);
     if (cards.length === 0) { repEmpty.hidden = false; hide(repListEl); hide(el('rs-block')); return; }
     show(repListEl);
@@ -4089,7 +4094,7 @@ async function loadReports(classId) {
     console.error('[Ruqi] loadReports', err);
     hide(repLoading);
     show(repErrorEl);
-    show(repListEl);
+    if (sameView) show(repListEl);
     toast(gradesErr(err, 'تعذّر تحميل النتائج'), 'error');
   }
 }
