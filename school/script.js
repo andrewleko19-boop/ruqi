@@ -3997,15 +3997,19 @@ repTermSelect.addEventListener('change', () => {
 let _repRefreshBusy = false;
 btnRefreshReports.addEventListener('click', async () => {
   if (!repClassSelect.value || _repRefreshBusy) return;
+  const icon = btnRefreshReports.querySelector('svg');
   _repRefreshBusy = true;
   btnRefreshReports.disabled = true;
+  icon?.classList.add('syncing');
   try {
     await loadReports(repClassSelect.value);
   } finally {
     _repRefreshBusy = false;
     btnRefreshReports.disabled = false;
+    icon?.classList.remove('syncing');
   }
 });
+
 
 btnPromoteClass?.addEventListener('click', async () => {
   const classId = repClassSelect.value;
@@ -5452,8 +5456,19 @@ el('btn-refresh-students').addEventListener('click', () => {
     run: (floor) => loadStudents({ refresh: true, floor }),
   });
 });
-el('btn-refresh-dropout')?.addEventListener('click', loadDropoutWarning);
-
+el('btn-refresh-dropout')?.addEventListener('click', async () => {
+  const btn  = el('btn-refresh-dropout');
+  const icon = btn?.querySelector('svg');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  icon?.classList.add('syncing');
+  try {
+    await loadDropoutWarning();
+  } finally {
+    if (btn) btn.disabled = false;
+    icon?.classList.remove('syncing');
+  }
+});
 stuListEl.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
