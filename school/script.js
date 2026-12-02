@@ -4053,21 +4053,30 @@ btnPromoteClass?.addEventListener('click', async () => {
 });
 
 async function loadReports(classId) {
+  const reqId = loadReports._reqId = (loadReports._reqId || 0) + 1;
+  const repErrorEl = el('rep-error');
+  hide(repErrorEl);
+  hide(repEmpty);
+  hide(repListEl);
   show(repLoading);
-  repListEl.innerHTML = '';
-  repEmpty.hidden = true;
   hide(btnPrintAll);
   hide(btnPromoteClass);
   try {
-    _repData = await NDB.getClassReportCards(classId, undefined, currentTerm());
+    const data = await NDB.getClassReportCards(classId, undefined, currentTerm());
+    if (reqId !== loadReports._reqId) return;
+    _repData = data;
     hide(repLoading);
     if (_repData?.minAttendancePct != null && S.school) {
       S.school.minAttendancePct = _repData.minAttendancePct;
       syncMinAttField();
     }
     const cards = _repData.students || [];
-    if (cards.length === 0) { repEmpty.hidden = false; hide(el('rs-block')); return; }
-    cards.forEach((card, i) => repListEl.appendChild(buildReportRow(card, i + 1)));
+    const frag = document.createDocumentFragment();
+    cards.forEach((card, i) => frag.appendChild(buildReportRow(card, i + 1)));
+    repListEl.replaceChildren(frag);
+    hide(repErrorEl);
+    if (cards.length === 0) { repEmpty.hidden = false; hide(repListEl); hide(el('rs-block')); return; }
+    show(repListEl);
     show(btnPrintAll);
     // زر الترفيع يظهر فقط عند شهادة السنة وكل الطلاب مكتملون
     if (currentTerm() === 'year' && cards.length > 0 && cards.every(c => c.complete)) {
@@ -4076,8 +4085,11 @@ async function loadReports(classId) {
     // كتلة الجلاء (اعتماد المديرية) — تظهر دائماً عند وجود طلاب
     await _loadResultSheetStatus(classId);
   } catch (err) {
+    if (reqId !== loadReports._reqId) return;
     console.error('[Ruqi] loadReports', err);
     hide(repLoading);
+    show(repErrorEl);
+    show(repListEl);
     toast(gradesErr(err, 'تعذّر تحميل النتائج'), 'error');
   }
 }
