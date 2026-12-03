@@ -39,6 +39,11 @@
   --radius:       10px;
   --shadow:       0 1px 2px rgba(0,0,0,.3), 0 12px 30px -14px rgba(0,0,0,.55);
   --font-num: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  --rail-w:       232px;
+  --rail-top:     60px;
+  --rail-bg:      #141c35;
+  --rail-id:      #3fbd80;
 }
 
 /* Matches the directorate: this portal commits to the dark operations-room look
@@ -978,3 +983,77 @@ select.csel-native {
    الوزارة تنسّق table عامّاً فترثه أصلاً، لكن نبقيه صريحاً كي لا يتوّه مطوّرٌ
    لاحق يبحث عن جدولٍ لا يعرف أنّه محرّرٌ بلا صف. */
 table.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+
+/* ── Side rail (dormant until the shell markup lands) ── */
+.min-shell { display: flex; align-items: flex-start; }
+.min-shell > .main-content { flex: 1; min-width: 0; }
+
+.min-rail {
+  position: sticky;
+  top: var(--rail-top);
+  width: var(--rail-w);
+  flex: none;
+  height: calc(100vh - var(--rail-top));
+  overflow-y: auto;
+  background: var(--rail-bg);
+  border-inline-end: 1px solid var(--border);
+  padding: 14px 10px 24px;
+}
+
+.min-rail-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 12px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--text-dim);
+}
+.min-rail-group::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.min-tab {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: none;
+  border-inline-start: 3px solid transparent;
+  background: none;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: start;
+  transition: background .15s, color .15s;
+}
+.min-tab svg { width: 17px; height: 17px; flex: none; }
+.min-tab:hover {
+  background: color-mix(in srgb, var(--rail-id) 9%, transparent);
+  color: var(--text);
+}
+.min-tab.is-active,
+.min-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--rail-id) 16%, transparent);
+  color: var(--text);
+  font-weight: 700;
+  border-inline-start: 3px solid var(--rail-id);
+}
+.min-tab.is-active svg,
+.min-tab[aria-selected="true"] svg { color: var(--rail-id); }
+.min-tab:focus-visible { outline: 2px solid var(--rail-id); outline-offset: -2px; }
+
+@media (max-width: 900px) {
+  .min-rail { width: 62px; }
+  .min-rail-group,
+  .min-rail-label { display: none; }
+  .min-tab { justify-content: center; padding: 11px 0; }
+}
