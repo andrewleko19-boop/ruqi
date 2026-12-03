@@ -211,9 +211,17 @@ export function mountCorrespondence({ mount, side, db, peers = null, peerLabel =
   }
 
   // ── البطاقة: تحديث، مراسلة جديدة، فتح خيط ──────────────────────────────
+  let _refreshBusy = false;
   mount.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'refresh') { void refresh(); return; }
+    if (act === 'refresh') {
+      if (_refreshBusy) return;
+      const btn = e.target.closest('.corr-refresh');
+      _refreshBusy = true;
+      if (btn) btn.disabled = true;
+      try { await refresh(); } finally { _refreshBusy = false; if (btn) btn.disabled = false; }
+      return;
+    }
     if (act === 'new')     { await fillPeers(); hide('c-error'); show('compose'); return; }
     const row = e.target.closest('.corr-row');
     if (row) void openThread(row.dataset.id);
