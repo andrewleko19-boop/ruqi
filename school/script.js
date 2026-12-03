@@ -2956,16 +2956,28 @@ async function handleRemoveTeacher(classId, teacherId, name) {
   }
 }
 
+let _mngRefreshBusy = false;
 btnRefreshManage.addEventListener('click', async () => {
-  _manageLoaded = false;
-  await loadManageClasses();
-  // If a class was selected, refresh its lists too.
-  const classId = mngClassSelect.value;
-  if (classId) {
-    mngAssignedWrap.hidden = false;
-    await Promise.all([loadAssignedTeachers(classId), loadAssignableTeachers(classId)]);
+  if (_mngRefreshBusy) return;
+  _mngRefreshBusy = true;
+  btnRefreshManage.disabled = true;
+  const icon = btnRefreshManage.querySelector('svg');
+  icon?.classList.add('syncing');
+  try {
+    _manageLoaded = false;
+    await loadManageClasses();
+    // If a class was selected, refresh its lists too.
+    const classId = mngClassSelect.value;
+    if (classId) {
+      mngAssignedWrap.hidden = false;
+      await Promise.all([loadAssignedTeachers(classId), loadAssignableTeachers(classId)]);
+    }
+    if (_mngSubjectsInit) await loadSubjects();
+  } finally {
+    _mngRefreshBusy = false;
+    btnRefreshManage.disabled = false;
+    icon?.classList.remove('syncing');
   }
-  if (_mngSubjectsInit) loadSubjects();
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
