@@ -1825,3 +1825,33 @@ function initNotifications(userId) {
     if (notif.type === 'report_new') scheduleLiveRefresh();
   });
 }
+
+// ── Rail tab switching ────────────────────────────────────────────────────────
+function initMinistryTabs() {
+  const rail = document.querySelector('.min-rail');
+  if (!rail) return;
+
+  rail.addEventListener('click', (e) => {
+    const tab = e.target.closest('.min-tab');
+    if (!tab || !rail.contains(tab)) return;
+    const target = document.getElementById('tab-' + tab.dataset.tab);
+    if (!target) return;
+
+    rail.querySelectorAll('.min-tab').forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('is-active', p === target);
+    });
+
+    // Map and charts size to 0 while their panel is display:none.
+    if (natMap && target.contains(natMap.getContainer())) natMap.invalidateSize();
+    Object.values(charts).forEach((c) => {
+      if (c && c.canvas && target.contains(c.canvas)) c.resize();
+    });
+  });
+}
+
+initMinistryTabs();
