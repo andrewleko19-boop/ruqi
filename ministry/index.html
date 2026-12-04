@@ -154,365 +154,379 @@
         <span id="last-updated"></span>
       </div>
 
-      <!-- صف الإحصائيات الوطنية -->
-      <section class="stats-row" id="stats-row">
-        <div class="stat-card">
-          <span class="stat-label">المحافظات</span>
-          <span class="stat-value" id="stat-governorates">—</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">إجمالي الطلاب</span>
-          <span class="stat-value" id="stat-total">—</span>
-        </div>
-        <div class="stat-card accent-green">
-          <span class="stat-label">الحاضرون اليوم</span>
-          <span class="stat-value" id="stat-present">—</span>
-        </div>
-        <div class="stat-card accent-red">
-          <span class="stat-label">الغائبون اليوم</span>
-          <span class="stat-value" id="stat-absent">—</span>
-        </div>
-        <div class="stat-card accent-red">
-          <span class="stat-label">مدارس لم تُسجّل</span>
-          <span class="stat-value" id="stat-silent">—</span>
-        </div>
-        <div class="stat-card accent-blue">
-          <span class="stat-label">الإداريون الحاضرون</span>
-          <span class="stat-value" id="stat-admins">—</span>
-        </div>
-        <div class="stat-card accent-blue">
-          <span class="stat-label">المستخدمون الحاضرون</span>
-          <span class="stat-value" id="stat-workers">—</span>
-        </div>
-        <div class="stat-card accent-blue">
-          <span class="stat-label">نسبة الحضور الوطنية</span>
-          <span class="stat-value" id="stat-rate">—</span>
-        </div>
-        <div class="stat-card accent-red">
-          <span class="stat-label">بلاغات مفتوحة وطنياً</span>
-          <span class="stat-value" id="stat-open-reports">—</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">جلاءات صادرة</span>
-          <span class="stat-value" id="stat-issued">—</span>
-        </div>
-        <div class="stat-card accent-green">
-          <span class="stat-label">نسبة النجاح الوطنية</span>
-          <span class="stat-value" id="stat-pass-rate">—</span>
-        </div>
-      </section>
-
-      <!-- المراسلات مع المديريات: قناةٌ نصّية لما لا يقع في نموذج. -->
-      <section class="section-card" id="corr-card">
-        <div class="section-body" id="corr-mount"></div>
-      </section>
-
-      <!-- البنية الوطنية: المدارس بالنوع، الطلاب بالجنس، الكادر بالفئة.
-           تتبدّل مع التنقيب: وطنيةً افتراضاً، ومحافظةً عند اختيارها. -->
-      <section class="section-card" id="struct-card">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow" id="struct-scope">البنية الوطنية</span>
-            <h2>المدارس والطلاب والكادر</h2>
+      <div class="tab-panel is-active" id="tab-overview" role="tabpanel">
+        <!-- صف الإحصائيات الوطنية -->
+        <section class="stats-row" id="stats-row">
+          <div class="stat-card">
+            <span class="stat-label">المحافظات</span>
+            <span class="stat-value" id="stat-governorates">—</span>
           </div>
-          <span class="panel-hint">اضغط أيّ رقم لعرض التفصيل بالأسماء</span>
-        </div>
-        <div class="struct-body">
-          <div id="struct-loading" class="table-loading">
-            <div class="spinner"></div><span>جارٍ حساب الإحصاءات…</span>
+          <div class="stat-card">
+            <span class="stat-label">إجمالي الطلاب</span>
+            <span class="stat-value" id="stat-total">—</span>
           </div>
-          <div id="struct-error" class="table-empty" hidden>تعذّر حساب الإحصاءات. حدِّث الصفحة.</div>
-          <div id="struct-grid"></div>
-        </div>
-      </section>
-
-      <!-- مقارنة المحافظات بنيوياً: الكثافة ونصيب المدرّس من الطلاب -->
-      <section class="section-card" id="govcmp-card">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow">مقارنة</span>
-            <h2>المحافظات — البنية والكثافة</h2>
+          <div class="stat-card accent-green">
+            <span class="stat-label">الحاضرون اليوم</span>
+            <span class="stat-value" id="stat-present">—</span>
           </div>
-          <select id="govcmp-sort" class="govcmp-sort">
-            <option value="ratio">الترتيب: طالب/مدرّس</option>
-            <option value="students">الترتيب: عدد الطلاب</option>
-            <option value="name">الترتيب: الاسم</option>
-          </select>
-        </div>
-        <div class="struct-body">
-          <div id="govcmp-loading" class="table-loading">
-            <div class="spinner"></div><span>جارٍ الحساب…</span>
+          <div class="stat-card accent-red">
+            <span class="stat-label">الغائبون اليوم</span>
+            <span class="stat-value" id="stat-absent">—</span>
           </div>
-          <div id="govcmp-error" class="table-empty hidden">تعذّر حساب المقارنة.</div>
-          <div id="govcmp-wrap" class="table-wrapper hidden">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th><th>المحافظة</th><th>المدارس</th>
-                  <th>ابتدائي / إعدادي / ثانوي</th>
-                  <th>الطلاب</th><th>ذكور / إناث</th>
-                  <th>المدرّسون</th><th>طالب/مدرّس</th>
-                </tr>
-              </thead>
-              <tbody id="govcmp-tbody"></tbody>
-            </table>
+          <div class="stat-card accent-red">
+            <span class="stat-label">مدارس لم تُسجّل</span>
+            <span class="stat-value" id="stat-silent">—</span>
           </div>
-        </div>
-      </section>
-
-      <!-- دليل الكادر — السجل المهني الكامل، وطنياً أو لمحافظة -->
-      <section class="section-card" id="msdir-card">
-        <div class="section-header">
-          <div>
-            <span class="eyebrow" id="msdir-scope">دليل الكادر الوطني</span>
-            <h2>السجل المهني (<span id="msdir-count">—</span>)</h2>
+          <div class="stat-card accent-blue">
+            <span class="stat-label">الإداريون الحاضرون</span>
+            <span class="stat-value" id="stat-admins">—</span>
           </div>
-          <span class="panel-hint">اضغط أيّ اسم لعرض بطاقته الكاملة</span>
-        </div>
-        <div class="struct-body">
-          <div class="sdir-filters">
-            <input id="msdir-search" class="input-sm" type="search"
-                   placeholder="ابحث بالاسم أو الرقم الوطني أو الرقم الذاتي…" />
-            <select id="msdir-type">
-              <option value="">كل الفئات</option>
-              <option value="teaching">تدريسي</option>
-              <option value="admin">إداري</option>
-              <option value="professional">مهني</option>
-              <option value="worker">مستخدَم</option>
-              <option value="guard">حارس</option>
-            </select>
+          <div class="stat-card accent-blue">
+            <span class="stat-label">المستخدمون الحاضرون</span>
+            <span class="stat-value" id="stat-workers">—</span>
           </div>
-          <div id="msdir-loading" class="table-loading hidden">
-            <div class="spinner"></div><span>جارٍ التحميل…</span>
+          <div class="stat-card accent-blue">
+            <span class="stat-label">نسبة الحضور الوطنية</span>
+            <span class="stat-value" id="stat-rate">—</span>
           </div>
-          <div id="msdir-table-wrap" class="table-wrapper hidden">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>#</th><th>الاسم</th><th>الفئة</th><th>المدرسة</th>
-                  <th>المديرية</th><th>الاختصاص</th><th>الشهادة</th>
-                </tr>
-              </thead>
-              <tbody id="msdir-tbody"></tbody>
-            </table>
+          <div class="stat-card accent-red">
+            <span class="stat-label">بلاغات مفتوحة وطنياً</span>
+            <span class="stat-value" id="stat-open-reports">—</span>
           </div>
-          <div id="msdir-empty" class="table-empty hidden">لا نتائج مطابقة.</div>
-          <div id="msdir-error" class="table-empty hidden">تعذّر تحميل دليل الكادر.</div>
-          <div class="sdir-pager" id="msdir-pager" hidden>
-            <button class="btn btn-ghost btn-sm" id="msdir-prev">السابق</button>
-            <span id="msdir-range" class="panel-hint"></span>
-            <button class="btn btn-ghost btn-sm" id="msdir-next">التالي</button>
+          <div class="stat-card">
+            <span class="stat-label">جلاءات صادرة</span>
+            <span class="stat-value" id="stat-issued">—</span>
           </div>
-        </div>
-      </section>
-
-      <!-- ── إجازات الكادر — مجاميع المحافظات ────────────────────────────────
-           بالمحافظات لا بالأسماء: الوزارة تُشرف على القطر ولا تحتاج سطراً
-           باسم موظّفٍ في مدرسة — ودالّة السجلّ الاسميّ ترفض نداءها أصلاً. -->
-      <section class="section-card" data-module="staff-hr">
-        <div class="section-header">
-          <div><span class="eyebrow">الموارد البشرية</span><h2>إجازات الكادر بالمحافظات</h2></div>
-          <div class="sdir-filters" style="margin:0">
-            <select id="mlv-month" aria-label="الشهر">
-              <option value="1">كانون الثاني</option><option value="2">شباط</option>
-              <option value="3">آذار</option><option value="4">نيسان</option>
-              <option value="5">أيار</option><option value="6">حزيران</option>
-              <option value="7">تموز</option><option value="8">آب</option>
-              <option value="9">أيلول</option><option value="10">تشرين الأول</option>
-              <option value="11">تشرين الثاني</option><option value="12">كانون الأول</option>
-            </select>
-            <input id="mlv-year" class="input-sm" type="number" min="2020" max="2100"
-                   inputmode="numeric" aria-label="السنة" />
+          <div class="stat-card accent-green">
+            <span class="stat-label">نسبة النجاح الوطنية</span>
+            <span class="stat-value" id="stat-pass-rate">—</span>
           </div>
-        </div>
-        <div class="struct-body">
-          <div id="mlv-loading" class="table-loading hidden">
-            <div class="spinner"></div><span>جارٍ التحميل…</span>
-          </div>
-          <div id="mlv-table-wrap" class="table-wrapper hidden">
-            <table class="data-table">
-              <thead>
-                <tr><th>#</th><th>المحافظة</th><th>موظّفون</th>
-                    <th>إجازات</th><th>مجموع الأيام</th><th>الأنواع</th></tr>
-              </thead>
-              <tbody id="mlv-tbody"></tbody>
-            </table>
-          </div>
-          <div id="mlv-empty" class="table-empty hidden">لا إجازات مسجَّلة في هذا الشهر.</div>
-          <div id="mlv-error" class="table-empty hidden">تعذّر تحميل مجاميع الإجازات.</div>
-        </div>
-      </section>
-
-      <!-- الخريطة الوطنية + ترتيب المحافظات -->
-      <div class="min-grid-2">
-        <section class="section-card">
-          <div class="section-header">
-            <div><span class="eyebrow">خريطة وطنية</span><h2>حالة المدارس اليوم</h2></div>
-            <span class="panel-hint" id="map-count"></span>
-          </div>
-          <div class="map-wrap">
-            <div id="nat-map"></div>
-            <div class="map-legend" id="nat-map-legend">
-              <button type="button" class="legend-btn legend-btn--green is-on" data-status="green">
-                <span class="legend-dot legend-dot--green"></span>طبيعي</button>
-              <button type="button" class="legend-btn legend-btn--amber is-on" data-status="amber">
-                <span class="legend-dot legend-dot--amber"></span>تغطية ناقصة</button>
-              <button type="button" class="legend-btn legend-btn--red is-on" data-status="red">
-                <span class="legend-dot legend-dot--red"></span>حضور منخفض</button>
-              <button type="button" class="legend-btn legend-btn--no-data is-on" data-status="no_data">
-                <span class="legend-dot legend-dot--no-data"></span>لم تُسجّل</button>
-            </div>
-          </div>
-          <p id="nat-map-empty" class="table-empty" hidden>
-            لا توجد إحداثيات مسجَّلة للمدارس بعد — أضف الموقع من بوابة المديرية لتظهر على الخريطة.
-          </p>
-        </section>
-
-        <section class="section-card">
-          <div class="section-header">
-            <div><span class="eyebrow">ترتيب</span><h2>المحافظات حسب نسبة الحضور</h2></div>
-          </div>
-          <div id="gov-rank" class="ranking-list"></div>
-          <p id="gov-rank-empty" class="table-empty" hidden>لا توجد محافظة سجّلت حضوراً اليوم بعد.</p>
         </section>
       </div>
 
-      <!-- جدول المحافظات -->
-      <section class="section-card">
-        <div class="section-header">
-          <div><span class="eyebrow">التقسيم الإداري</span><h2>تفاصيل المحافظات</h2></div>
-          <button id="export-btn" class="btn btn-primary">
-            <svg width="16" height="16"><use href="#icon-download"/></svg>
-            تصدير CSV
-          </button>
-        </div>
+      <div class="tab-panel" id="tab-map" role="tabpanel">
+        <!-- الخريطة الوطنية + ترتيب المحافظات -->
+        <div class="min-grid-2">
+          <section class="section-card">
+            <div class="section-header">
+              <div><span class="eyebrow">خريطة وطنية</span><h2>حالة المدارس اليوم</h2></div>
+              <span class="panel-hint" id="map-count"></span>
+            </div>
+            <div class="map-wrap">
+              <div id="nat-map"></div>
+              <div class="map-legend" id="nat-map-legend">
+                <button type="button" class="legend-btn legend-btn--green is-on" data-status="green">
+                  <span class="legend-dot legend-dot--green"></span>طبيعي</button>
+                <button type="button" class="legend-btn legend-btn--amber is-on" data-status="amber">
+                  <span class="legend-dot legend-dot--amber"></span>تغطية ناقصة</button>
+                <button type="button" class="legend-btn legend-btn--red is-on" data-status="red">
+                  <span class="legend-dot legend-dot--red"></span>حضور منخفض</button>
+                <button type="button" class="legend-btn legend-btn--no-data is-on" data-status="no_data">
+                  <span class="legend-dot legend-dot--no-data"></span>لم تُسجّل</button>
+              </div>
+            </div>
+            <p id="nat-map-empty" class="table-empty" hidden>
+              لا توجد إحداثيات مسجَّلة للمدارس بعد — أضف الموقع من بوابة المديرية لتظهر على الخريطة.
+            </p>
+          </section>
 
-        <div id="table-loading" class="table-loading">
-          <div class="spinner"></div>
-          <span>جارٍ تحميل البيانات من جميع المحافظات…</span>
+          <section class="section-card">
+            <div class="section-header">
+              <div><span class="eyebrow">ترتيب</span><h2>المحافظات حسب نسبة الحضور</h2></div>
+            </div>
+            <div id="gov-rank" class="ranking-list"></div>
+            <p id="gov-rank-empty" class="table-empty" hidden>لا توجد محافظة سجّلت حضوراً اليوم بعد.</p>
+          </section>
         </div>
+      </div>
 
-        <div id="table-wrapper" class="table-wrapper hidden">
-          <table id="gov-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>المحافظة</th>
-                <th>المدارس المُسجّلة</th>
-                <th>لم تُسجّل</th>
-                <th>إجمالي الطلاب</th>
-                <th>الحاضرون</th>
-                <th>الغائبون</th>
-                <th>نسبة الحضور</th>
-                <th>الحالة</th>
-              </tr>
-            </thead>
-            <tbody id="gov-tbody"></tbody>
-            <tfoot id="gov-tfoot"></tfoot>
-          </table>
-        </div>
-
-        <div id="table-empty" class="table-empty hidden">
-          لا تتوفر بيانات حضور لهذا اليوم.
-        </div>
-      </section>
-
-      <!-- المخططات الوطنية -->
-      <section class="section-card" id="charts-card">
-        <div class="section-header">
-          <div><span class="eyebrow">اتجاه</span><h2>الاتجاه الوطني</h2></div>
-          <div class="period-group" id="trend-period">
-            <button class="period-btn" data-days="7">٧ أيام</button>
-            <button class="period-btn is-active" data-days="14">١٤ يوماً</button>
-            <button class="period-btn" data-days="30">٣٠ يوماً</button>
+      <div class="tab-panel" id="tab-trends" role="tabpanel">
+        <!-- المخططات الوطنية -->
+        <section class="section-card" id="charts-card">
+          <div class="section-header">
+            <div><span class="eyebrow">اتجاه</span><h2>الاتجاه الوطني</h2></div>
+            <div class="period-group" id="trend-period">
+              <button class="period-btn" data-days="7">٧ أيام</button>
+              <button class="period-btn is-active" data-days="14">١٤ يوماً</button>
+              <button class="period-btn" data-days="30">٣٠ يوماً</button>
+            </div>
           </div>
-        </div>
-        <div class="charts-grid">
-          <div class="chart-box">
-            <h3 class="chart-title">نسبة الحضور الوطنية يومياً ٪</h3>
-            <div class="chart-canvas-wrap"><canvas id="nat-rate-chart"></canvas></div>
+          <div class="charts-grid">
+            <div class="chart-box">
+              <h3 class="chart-title">نسبة الحضور الوطنية يومياً ٪</h3>
+              <div class="chart-canvas-wrap"><canvas id="nat-rate-chart"></canvas></div>
+            </div>
+            <div class="chart-box">
+              <h3 class="chart-title">ترتيب المحافظات اليوم (نسبة الحضور ٪)</h3>
+              <div class="chart-canvas-wrap chart-canvas-wrap--tall"><canvas id="gov-rank-chart"></canvas></div>
+            </div>
           </div>
-          <div class="chart-box">
-            <h3 class="chart-title">ترتيب المحافظات اليوم (نسبة الحضور ٪)</h3>
-            <div class="chart-canvas-wrap chart-canvas-wrap--tall"><canvas id="gov-rank-chart"></canvas></div>
+          <p id="trend-empty" class="table-empty hidden">شغّل القسم 7 من database-setup.sql لتفعيل مخطط الاتجاه.</p>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="tab-structure" role="tabpanel">
+        <!-- البنية الوطنية: المدارس بالنوع، الطلاب بالجنس، الكادر بالفئة.
+             تتبدّل مع التنقيب: وطنيةً افتراضاً، ومحافظةً عند اختيارها. -->
+        <section class="section-card" id="struct-card">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow" id="struct-scope">البنية الوطنية</span>
+              <h2>المدارس والطلاب والكادر</h2>
+            </div>
+            <span class="panel-hint">اضغط أيّ رقم لعرض التفصيل بالأسماء</span>
           </div>
-        </div>
-        <p id="trend-empty" class="table-empty hidden">شغّل القسم 7 من database-setup.sql لتفعيل مخطط الاتجاه.</p>
-      </section>
+          <div class="struct-body">
+            <div id="struct-loading" class="table-loading">
+              <div class="spinner"></div><span>جارٍ حساب الإحصاءات…</span>
+            </div>
+            <div id="struct-error" class="table-empty" hidden>تعذّر حساب الإحصاءات. حدِّث الصفحة.</div>
+            <div id="struct-grid"></div>
+          </div>
+        </section>
 
-      <!-- التقارير الشهرية الوطنية -->
-      <section class="section-card" id="nat-periodic-panel" data-module="official-statement">
-        <div class="section-header">
-          <div><span class="eyebrow">تقارير مولَّدة</span><h2 class="section-title">التقارير الشهرية الوطنية</h2></div>
-          <button id="reload-nat-periodic-btn" class="btn btn-icon" title="تحديث">
-            <svg width="18" height="18"><use href="#icon-refresh"/></svg>
-          </button>
-        </div>
-        <div id="nat-periodic-loading" class="table-loading hidden">
-          <div class="spinner"></div><span>جارٍ التحميل…</span>
-        </div>
-        <div class="table-wrapper" id="nat-periodic-table-wrap" hidden>
-          <table id="nat-periodic-table">
-            <thead>
-              <tr>
-                <th>الشهر</th>
-                <th>المدارس</th>
-                <th>نسبة الحضور</th>
-                <th>مرقَّنو القيد</th>
-                <th>البلاغات</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="nat-periodic-tbody"></tbody>
-          </table>
-        </div>
-        <p id="nat-periodic-empty" class="table-empty hidden">
-          لا توجد تقارير شهرية بعد — تُولَّد تلقائياً في أول كل شهر.
-        </p>
-      </section>
+        <!-- مقارنة المحافظات بنيوياً: الكثافة ونصيب المدرّس من الطلاب -->
+        <section class="section-card" id="govcmp-card">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow">مقارنة</span>
+              <h2>المحافظات — البنية والكثافة</h2>
+            </div>
+            <select id="govcmp-sort" class="govcmp-sort">
+              <option value="ratio">الترتيب: طالب/مدرّس</option>
+              <option value="students">الترتيب: عدد الطلاب</option>
+              <option value="name">الترتيب: الاسم</option>
+            </select>
+          </div>
+          <div class="struct-body">
+            <div id="govcmp-loading" class="table-loading">
+              <div class="spinner"></div><span>جارٍ الحساب…</span>
+            </div>
+            <div id="govcmp-error" class="table-empty hidden">تعذّر حساب المقارنة.</div>
+            <div id="govcmp-wrap" class="table-wrapper hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th><th>المحافظة</th><th>المدارس</th>
+                    <th>ابتدائي / إعدادي / ثانوي</th>
+                    <th>الطلاب</th><th>ذكور / إناث</th>
+                    <th>المدرّسون</th><th>طالب/مدرّس</th>
+                  </tr>
+                </thead>
+                <tbody id="govcmp-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
 
-      <!-- الجلاءات الصادرة (إشراف وطني — قراءة فقط) -->
-      <section class="section-card" id="nat-rs-panel" data-module="year-end-clearance">
-        <div class="section-header">
-          <div><span class="eyebrow">إشراف وطني</span><h2 class="section-title">الجلاءات الصادرة</h2></div>
-          <button id="reload-nat-rs-btn" class="btn btn-icon" title="تحديث">
-            <svg width="18" height="18"><use href="#icon-refresh"/></svg>
-          </button>
-        </div>
-        <div id="nat-rs-loading" class="table-loading hidden">
-          <div class="spinner"></div><span>جارٍ التحميل…</span>
-        </div>
-        <div class="table-wrapper" id="nat-rs-table-wrap" hidden>
-          <table id="nat-rs-table">
-            <thead>
-              <tr>
-                <th>المدرسة</th>
-                <th>الصف / الفصل</th>
-                <th>ناجح / راسب</th>
-                <th>تاريخ الإصدار</th>
-              </tr>
-            </thead>
-            <tbody id="nat-rs-tbody"></tbody>
-          </table>
-        </div>
-        <p id="nat-rs-empty" class="table-empty hidden">
-          لا توجد جلاءات صادرة بعد.
-        </p>
-      </section>
+        <!-- جدول المحافظات -->
+        <section class="section-card">
+          <div class="section-header">
+            <div><span class="eyebrow">التقسيم الإداري</span><h2>تفاصيل المحافظات</h2></div>
+            <button id="export-btn" class="btn btn-primary">
+              <svg width="16" height="16"><use href="#icon-download"/></svg>
+              تصدير CSV
+            </button>
+          </div>
 
-      <!-- التعمق: محافظة ← مديرية ← مدرسة -->
-      <section class="section-card hidden" id="drill-card">
-        <div class="section-header">
-          <nav class="breadcrumb" id="drill-breadcrumb"></nav>
-          <button id="drill-close" class="btn btn-icon" title="إغلاق">✕</button>
-        </div>
-        <div class="table-wrapper">
-          <table id="drill-table">
-            <thead id="drill-thead"></thead>
-            <tbody id="drill-tbody"></tbody>
-          </table>
-        </div>
-      </section>
+          <div id="table-loading" class="table-loading">
+            <div class="spinner"></div>
+            <span>جارٍ تحميل البيانات من جميع المحافظات…</span>
+          </div>
+
+          <div id="table-wrapper" class="table-wrapper hidden">
+            <table id="gov-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>المحافظة</th>
+                  <th>المدارس المُسجّلة</th>
+                  <th>لم تُسجّل</th>
+                  <th>إجمالي الطلاب</th>
+                  <th>الحاضرون</th>
+                  <th>الغائبون</th>
+                  <th>نسبة الحضور</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="gov-tbody"></tbody>
+              <tfoot id="gov-tfoot"></tfoot>
+            </table>
+          </div>
+
+          <div id="table-empty" class="table-empty hidden">
+            لا تتوفر بيانات حضور لهذا اليوم.
+          </div>
+        </section>
+
+        <!-- التعمق: محافظة ← مديرية ← مدرسة -->
+        <section class="section-card hidden" id="drill-card">
+          <div class="section-header">
+            <nav class="breadcrumb" id="drill-breadcrumb"></nav>
+            <button id="drill-close" class="btn btn-icon" title="إغلاق">✕</button>
+          </div>
+          <div class="table-wrapper">
+            <table id="drill-table">
+              <thead id="drill-thead"></thead>
+              <tbody id="drill-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="tab-staff" role="tabpanel">
+        <!-- دليل الكادر — السجل المهني الكامل، وطنياً أو لمحافظة -->
+        <section class="section-card" id="msdir-card">
+          <div class="section-header">
+            <div>
+              <span class="eyebrow" id="msdir-scope">دليل الكادر الوطني</span>
+              <h2>السجل المهني (<span id="msdir-count">—</span>)</h2>
+            </div>
+            <span class="panel-hint">اضغط أيّ اسم لعرض بطاقته الكاملة</span>
+          </div>
+          <div class="struct-body">
+            <div class="sdir-filters">
+              <input id="msdir-search" class="input-sm" type="search"
+                     placeholder="ابحث بالاسم أو الرقم الوطني أو الرقم الذاتي…" />
+              <select id="msdir-type">
+                <option value="">كل الفئات</option>
+                <option value="teaching">تدريسي</option>
+                <option value="admin">إداري</option>
+                <option value="professional">مهني</option>
+                <option value="worker">مستخدَم</option>
+                <option value="guard">حارس</option>
+              </select>
+            </div>
+            <div id="msdir-loading" class="table-loading hidden">
+              <div class="spinner"></div><span>جارٍ التحميل…</span>
+            </div>
+            <div id="msdir-table-wrap" class="table-wrapper hidden">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th><th>الاسم</th><th>الفئة</th><th>المدرسة</th>
+                    <th>المديرية</th><th>الاختصاص</th><th>الشهادة</th>
+                  </tr>
+                </thead>
+                <tbody id="msdir-tbody"></tbody>
+              </table>
+            </div>
+            <div id="msdir-empty" class="table-empty hidden">لا نتائج مطابقة.</div>
+            <div id="msdir-error" class="table-empty hidden">تعذّر تحميل دليل الكادر.</div>
+            <div class="sdir-pager" id="msdir-pager" hidden>
+              <button class="btn btn-ghost btn-sm" id="msdir-prev">السابق</button>
+              <span id="msdir-range" class="panel-hint"></span>
+              <button class="btn btn-ghost btn-sm" id="msdir-next">التالي</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── إجازات الكادر — مجاميع المحافظات ────────────────────────────────
+             بالمحافظات لا بالأسماء: الوزارة تُشرف على القطر ولا تحتاج سطراً
+             باسم موظّفٍ في مدرسة — ودالّة السجلّ الاسميّ ترفض نداءها أصلاً. -->
+        <section class="section-card" data-module="staff-hr">
+          <div class="section-header">
+            <div><span class="eyebrow">الموارد البشرية</span><h2>إجازات الكادر بالمحافظات</h2></div>
+            <div class="sdir-filters" style="margin:0">
+              <select id="mlv-month" aria-label="الشهر">
+                <option value="1">كانون الثاني</option><option value="2">شباط</option>
+                <option value="3">آذار</option><option value="4">نيسان</option>
+                <option value="5">أيار</option><option value="6">حزيران</option>
+                <option value="7">تموز</option><option value="8">آب</option>
+                <option value="9">أيلول</option><option value="10">تشرين الأول</option>
+                <option value="11">تشرين الثاني</option><option value="12">كانون الأول</option>
+              </select>
+              <input id="mlv-year" class="input-sm" type="number" min="2020" max="2100"
+                     inputmode="numeric" aria-label="السنة" />
+            </div>
+          </div>
+          <div class="struct-body">
+            <div id="mlv-loading" class="table-loading hidden">
+              <div class="spinner"></div><span>جارٍ التحميل…</span>
+            </div>
+            <div id="mlv-table-wrap" class="table-wrapper hidden">
+              <table class="data-table">
+                <thead>
+                  <tr><th>#</th><th>المحافظة</th><th>موظّفون</th>
+                      <th>إجازات</th><th>مجموع الأيام</th><th>الأنواع</th></tr>
+                </thead>
+                <tbody id="mlv-tbody"></tbody>
+              </table>
+            </div>
+            <div id="mlv-empty" class="table-empty hidden">لا إجازات مسجَّلة في هذا الشهر.</div>
+            <div id="mlv-error" class="table-empty hidden">تعذّر تحميل مجاميع الإجازات.</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="tab-reports" role="tabpanel">
+        <!-- التقارير الشهرية الوطنية -->
+        <section class="section-card" id="nat-periodic-panel" data-module="official-statement">
+          <div class="section-header">
+            <div><span class="eyebrow">تقارير مولَّدة</span><h2 class="section-title">التقارير الشهرية الوطنية</h2></div>
+            <button id="reload-nat-periodic-btn" class="btn btn-icon" title="تحديث">
+              <svg width="18" height="18"><use href="#icon-refresh"/></svg>
+            </button>
+          </div>
+          <div id="nat-periodic-loading" class="table-loading hidden">
+            <div class="spinner"></div><span>جارٍ التحميل…</span>
+          </div>
+          <div class="table-wrapper" id="nat-periodic-table-wrap" hidden>
+            <table id="nat-periodic-table">
+              <thead>
+                <tr>
+                  <th>الشهر</th>
+                  <th>المدارس</th>
+                  <th>نسبة الحضور</th>
+                  <th>مرقَّنو القيد</th>
+                  <th>البلاغات</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="nat-periodic-tbody"></tbody>
+            </table>
+          </div>
+          <p id="nat-periodic-empty" class="table-empty hidden">
+            لا توجد تقارير شهرية بعد — تُولَّد تلقائياً في أول كل شهر.
+          </p>
+        </section>
+
+        <!-- الجلاءات الصادرة (إشراف وطني — قراءة فقط) -->
+        <section class="section-card" id="nat-rs-panel" data-module="year-end-clearance">
+          <div class="section-header">
+            <div><span class="eyebrow">إشراف وطني</span><h2 class="section-title">الجلاءات الصادرة</h2></div>
+            <button id="reload-nat-rs-btn" class="btn btn-icon" title="تحديث">
+              <svg width="18" height="18"><use href="#icon-refresh"/></svg>
+            </button>
+          </div>
+          <div id="nat-rs-loading" class="table-loading hidden">
+            <div class="spinner"></div><span>جارٍ التحميل…</span>
+          </div>
+          <div class="table-wrapper" id="nat-rs-table-wrap" hidden>
+            <table id="nat-rs-table">
+              <thead>
+                <tr>
+                  <th>المدرسة</th>
+                  <th>الصف / الفصل</th>
+                  <th>ناجح / راسب</th>
+                  <th>تاريخ الإصدار</th>
+                </tr>
+              </thead>
+              <tbody id="nat-rs-tbody"></tbody>
+            </table>
+          </div>
+          <p id="nat-rs-empty" class="table-empty hidden">
+            لا توجد جلاءات صادرة بعد.
+          </p>
+        </section>
+      </div>
+
+      <div class="tab-panel" id="tab-correspondence" role="tabpanel">
+        <!-- المراسلات مع المديريات: قناةٌ نصّية لما لا يقع في نموذج. -->
+        <section class="section-card" id="corr-card">
+          <div class="section-body" id="corr-mount"></div>
+        </section>
+      </div>
 
     </main>
 
