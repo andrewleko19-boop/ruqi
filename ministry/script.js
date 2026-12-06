@@ -242,7 +242,11 @@ async function showDashboard(email, userId) {
   dashboard.classList.remove('hidden');
   userEmailEl.textContent = email;
   await RUQI_PERMISSIONS.init();
-  RUQI_PERMISSIONS.applyToDom();
+  const hiddenKeys = RUQI_PERMISSIONS.applyToDom();
+  const reportsEmpty = document.getElementById('tab-reports-empty');
+  if (reportsEmpty) {
+    reportsEmpty.hidden = !(hiddenKeys.has('official-statement') && hiddenKeys.has('year-end-clearance'));
+  }
   setTodayLabel();
   loadAllData();
   startAutoRefresh();
@@ -656,6 +660,7 @@ function renderGovRankChart(rows) {
   if (!el) return;
   const opts = chartBaseOptions();
   opts.indexAxis = 'y';
+  opts.interaction = { mode: 'index', axis: 'y', intersect: false };
   opts.plugins.legend.display = false;
   opts.scales.x.max = 100;
   opts.scales.x.ticks.callback = (v) => v + '%';
@@ -1831,11 +1836,9 @@ function initMinistryTabs() {
   const rail = document.querySelector('.min-rail');
   if (!rail) return;
 
-  rail.addEventListener('click', (e) => {
-    const tab = e.target.closest('.min-tab');
-    if (!tab || !rail.contains(tab)) return;
+  const activateTab = (tab) => {
     const target = document.getElementById('tab-' + tab.dataset.tab);
-    if (!target) return;
+    if (!target) return false;
 
     rail.querySelectorAll('.min-tab').forEach((t) => {
       const on = t === tab;
@@ -1851,6 +1854,23 @@ function initMinistryTabs() {
     Object.values(charts).forEach((c) => {
       if (c && c.canvas && target.contains(c.canvas)) c.resize();
     });
+    return true;
+  };
+
+  rail.addEventListener('click', (e) => {
+    const tab = e.target.closest('.min-tab');
+    if (!tab || !rail.contains(tab)) return;
+    if (activateTab(tab)) location.hash = tab.dataset.tab;
+  });
+
+  const hashTab = location.hash.slice(1);
+  const initialTab = hashTab && [...rail.querySelectorAll('.min-tab')].find((t) => t.dataset.tab === hashTab);
+  if (initialTab) activateTab(initialTab);
+
+  window.addEventListener('hashchange', () => {
+    const name = location.hash.slice(1);
+    const tab = name && [...rail.querySelectorAll('.min-tab')].find((t) => t.dataset.tab === name);
+    if (tab) activateTab(tab);
   });
 }
 
